@@ -1,10 +1,12 @@
 name: fcbox-notify
 
 # 云端轮询：手机完全不用开 App，也不需要有 App 在后头跑。
-# 每 10 分钟查一次待取包裹，出现新包裹就推 Bark。
+# 每 5 分钟查一次待取包裹（GitHub 定时任务的最小间隔），出现新包裹就推 Bark。
+# 注意：GitHub 的 cron 只是"最早"时间，高负载时会排队，实际延迟 5~20 分钟；
+#      公开仓 60 天无任何提交会被自动停用定时任务，需要偶尔手动跑一次或提交一次。
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "*/5 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -23,7 +25,7 @@ jobs:
       - name: 取代码
         uses: actions/checkout@v4
 
-      # 状态（已知包裹 id）靠 cache 跨次持久化：cache 每 10 分钟被访问一次，不会过期
+      # 状态（已知包裹 id）靠 cache 跨次持久化：cache 每 5 分钟被访问一次，不会过期
       - name: 恢复上次状态
         uses: actions/cache/restore@v4
         with:
