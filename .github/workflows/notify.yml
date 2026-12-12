@@ -1,0 +1,50 @@
+name: fcbox-notify
+
+# 云端轮询：手机完全不用开 App，也不需要有 App 在后头跑。
+# 每 10 分钟查一次待取包裹，出现新包裹就推 Bark。
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 串行执行，避免两次轮询同时写状态导致重复推送
+concurrency:
+  group: fcbox-notify
+  cancel-in-progress: false
+
+jobs:
+  poll:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 取代码
+        uses: actions/checkout@v4
+
+      # 状态（已知包裹 id）靠 cache 跨次持久化：cache 每 10 分钟被访问一次，不会过期
+      - name: 恢复上次状态
+        uses: actions/cache/restore@v4
+        with:
+          path: state
+          key: fcbox-state-${{ github.run_id }}
+          restore-keys: |
+            fcbox-state-
+
+      - name: 查询并推送
+        env:
+          FCBOX_AUTH: ${{ secrets.FCBOX_AUTH }}
+          FCBOX_UID: ${{ secrets.FCBOX_UID }}
+          FCBOX_FC_USER_AUTH: ${{ secrets.FCBOX_FC_USER_AUTH }}
+          BARK_KEY: ${{ secrets.BARK_KEY }}
+          BARK_SERVER: ${{ vars.BARK_SERVER }}
+          STATE_PATH: state/state.json
+        run: python3 poller.py
+
+      - name: 保存状态
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: state
+          key: fcbox-state-${{ github.run_id }}
